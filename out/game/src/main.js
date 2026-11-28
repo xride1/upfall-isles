@@ -188,8 +188,9 @@ function placeBlock(x, y, z, block) {
   mesher.onEdit(world.index(x, y, z), previous, block);
 }
 
+// The player's camera looks along (-sin yaw, -cos yaw), so aim at the opposite offset.
 function facingYaw(fromX, fromZ, toX, toZ) {
-  return Math.atan2(toX - fromX, toZ - fromZ);
+  return Math.atan2(fromX - toX, fromZ - toZ);
 }
 
 function stageStart() {
@@ -205,38 +206,34 @@ function stagePlay() {
   cinematic = true;
   hud.hideTitle();
 
-  const crystal = world.crystals.find((entry) => entry.zone === 'sky') ?? world.crystals[0];
-  const underside = world.skyUndersideAt(crystal.x + 2, crystal.z + 1);
-  const spotX = crystal.x + 2;
-  const spotZ = crystal.z + 1;
-  const feetY = underside > 0 ? underside : crystal.y + 2;
-
-  // A short timber ledge hanging under the sky island, and a block already dug out of its face.
-  for (let step = 0; step < 4; step += 1) {
-    placeBlock(spotX - 1 - step, feetY - 1, spotZ, BLOCK.WOOD);
-    placeBlock(spotX - 1 - step, feetY - 1, spotZ - 1, BLOCK.WOOD);
-  }
-  placeBlock(crystal.x, crystal.y + 2, crystal.z + 2, BLOCK.AIR);
-  placeBlock(crystal.x + 1, crystal.y + 2, crystal.z + 2, BLOCK.AIR);
+  // A fixed external vantage clear of both islands: the ground island (x 1..43, y 17..26,
+  // z 3..43) sits low in frame, the sky island (x 9..39, y 70..81, z 8..40) above it, and
+  // the sky crystals hang on the sky island's underside in plain sight.
+  const crystal = world.crystals
+    .filter((entry) => entry.zone === 'low')
+    .sort((a, b) => b.x - a.x)[0] ?? world.crystals[0];
+  const ground = world.groundSurfaceAt(crystal.x - 4, crystal.z + 6);
+  const feetY = (ground > 0 ? ground : crystal.y - 1) + 1;
 
   player.setPose({
-    x: spotX + 0.5,
+    x: crystal.x - 3.5,
     y: feetY,
-    z: spotZ + 0.5,
-    up: -1,
-    yaw: facingYaw(spotX + 0.5, spotZ + 0.5, crystal.x + 0.5, crystal.z + 0.5),
-    pitch: -0.05,
+    z: crystal.z + 6.5,
+    up: 1,
+    yaw: facingYaw(crystal.x - 3.5, crystal.z + 6.5, crystal.x + 0.5, crystal.z + 0.5),
+    pitch: 0.1,
   });
 
-  // Frame the hanging crystal and the ledge from just off the island underside.
-  render.camera.position.set(spotX + 5.5, feetY - 3.2, spotZ + 5.5);
-  render.camera.lookAt(crystal.x + 0.5, crystal.y + 0.5, crystal.z + 0.5);
+  render.camera.fov = 72;
+  render.camera.updateProjectionMatrix();
+  render.camera.position.set(78, 48, 78);
+  render.camera.lookAt(22, 49, 23);
 
   game.score = 41;
   game.crystals = 2;
   game.mined = 21;
   game.shotFlip = 18;
-  game.shotUp = -1;
+  game.shotUp = 1;
 }
 
 function stageEnd() {
