@@ -169,13 +169,16 @@ export function createFlowers(world) {
   return group;
 }
 
+// Big blocky white clouds: each is a cluster of rounded puffs that drifts slowly across the
+// sky. They sit in the gap between the islands and above the sky island, in a ring clear of
+// both, so the isles and their crystals stay in view from the external camera.
 function createClouds() {
   const group = new THREE.Group();
   group.name = 'clouds';
   const material = new THREE.MeshLambertMaterial({
-    color: 0xffe8f2,
-    emissive: 0x4a3a5e,
-    emissiveIntensity: 0.55,
+    color: 0xffffff,
+    emissive: 0xcfe0f7,
+    emissiveIntensity: 0.5,
     fog: false,
   });
   const block = new THREE.BoxGeometry(1, 1, 1);
@@ -185,22 +188,40 @@ function createClouds() {
     return seed / 4294967296;
   };
 
+  // Four drifting bands: two in the gap between the isles, two above the sky island.
+  const bands = [44, 57, 94, 110];
+  const isleX = 24;
+  const isleZ = 24;
   const clouds = [];
-  for (let i = 0; i < 26; i += 1) {
+
+  for (let i = 0; i < 20; i += 1) {
     const cloud = new THREE.Group();
-    const puffs = 3 + Math.floor(random() * 4);
+    const puffs = 6 + Math.floor(random() * 4);
+    const width = 16 + random() * 12;
     for (let p = 0; p < puffs; p += 1) {
       const puff = new THREE.Mesh(block, material);
-      puff.scale.set(8 + random() * 12, 2.4 + random() * 1.8, 6 + random() * 9);
-      puff.position.set((p - puffs / 2) * 7 + random() * 4, random() * 2, random() * 5);
+      const along = puffs === 1 ? 0 : p / (puffs - 1) - 0.5;
+      const crown = 1 - Math.abs(along) * 2;
+      const size = 7 + random() * 6;
+      puff.scale.set(size, 3.2 + random() * 2.4, size * (0.72 + random() * 0.3));
+      puff.position.set(
+        along * width + (random() - 0.5) * 3,
+        (random() - 0.5) * 2.4 + crown * 1.8,
+        (random() - 0.5) * 6,
+      );
       cloud.add(puff);
     }
+
+    // A ring around the isles: never inside a column of blocks, always in open sky.
+    const angle = random() * Math.PI * 2;
+    const radius = 28 + random() * 26;
     cloud.position.set(
-      -140 + random() * 320,
-      96 + random() * 34,
-      -140 + random() * 320,
+      isleX + Math.cos(angle) * radius,
+      bands[i % bands.length] + (random() - 0.5) * 5,
+      isleZ + Math.sin(angle) * radius,
     );
-    cloud.userData.speed = 1.2 + random() * 2.4;
+    cloud.rotation.y = (random() - 0.5) * 0.7;
+    cloud.userData.speed = 0.55 + random() * 1.1;
     group.add(cloud);
     clouds.push(cloud);
   }
@@ -208,7 +229,7 @@ function createClouds() {
   function update(dt) {
     for (const cloud of clouds) {
       cloud.position.x += cloud.userData.speed * dt;
-      if (cloud.position.x > 190) cloud.position.x = -170;
+      if (cloud.position.x > 150) cloud.position.x = -100;
     }
   }
 
