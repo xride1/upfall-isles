@@ -72,6 +72,103 @@ function createSunDisc() {
   return sprite;
 }
 
+// Three blocky birds wheel in the gap between the islands, wings flapping as they go.
+function createBirds() {
+  const group = new THREE.Group();
+  group.name = 'birds';
+  const bodyMaterial = new THREE.MeshLambertMaterial({ color: 0x2b3247, emissive: 0x0d1120 });
+  const wingMaterial = new THREE.MeshLambertMaterial({ color: 0x46536f, emissive: 0x121826 });
+  const birds = [];
+
+  for (let i = 0; i < 3; i += 1) {
+    const bird = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.28, 0.86), bodyMaterial);
+    bird.add(body);
+    const beak = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.2), wingMaterial);
+    beak.position.set(0, 0.02, 0.5);
+    bird.add(beak);
+
+    const wings = [];
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.24, 0.06, 0);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.42), wingMaterial);
+      wing.position.set(side * 0.5, 0, 0);
+      pivot.add(wing);
+      bird.add(pivot);
+      wings.push({ pivot, side });
+    }
+
+    bird.traverse((node) => { if (node.isMesh) node.castShadow = true; });
+    group.add(bird);
+    birds.push({
+      bird,
+      wings,
+      radius: 9 + i * 3.2,
+      height: 42 + i * 4.5,
+      speed: 0.22 + i * 0.05,
+      angle: i * 2.1,
+      flap: i * 1.7,
+    });
+  }
+
+  let elapsed = 0;
+
+  function update(dt) {
+    elapsed += dt;
+    for (const entry of birds) {
+      entry.angle += entry.speed * dt;
+      const x = 24 + Math.cos(entry.angle) * entry.radius;
+      const z = 24 + Math.sin(entry.angle) * entry.radius;
+      const y = entry.height + Math.sin(entry.angle * 2.2) * 0.9;
+      entry.bird.position.set(x, y, z);
+      entry.bird.rotation.y = -entry.angle + Math.PI / 2;
+      entry.bird.rotation.z = Math.sin(entry.angle * 2.2) * 0.08;
+      const beat = Math.sin(elapsed * 9 + entry.flap) * 0.65;
+      for (const wing of entry.wings) wing.pivot.rotation.z = -wing.side * beat;
+    }
+  }
+
+  update(0);
+  return { group, update };
+}
+
+// Tiny blossoms from world.flowers: a stem and two petal boxes, hanging downwards on the
+// sky island because that island's grass faces the low island.
+function createFlowerMesh(flower) {
+  const group = new THREE.Group();
+  const direction = flower.sky ? -1 : 1;
+  const stemMaterial = new THREE.MeshLambertMaterial({ color: 0x4f8f4a });
+  const petalMaterial = new THREE.MeshLambertMaterial({
+    color: flower.color,
+    emissive: flower.color,
+    emissiveIntensity: 0.18,
+  });
+  const stem = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), stemMaterial);
+  stem.position.set(0, direction * 0.15, 0);
+  group.add(stem);
+  const bloom = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.3), petalMaterial);
+  bloom.position.set(0, direction * 0.34, 0);
+  group.add(bloom);
+  const heart = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.12), petalMaterial);
+  heart.position.set(0, direction * 0.44, 0);
+  group.add(heart);
+  group.position.set(flower.x + 0.5, flower.y + 0.5, flower.z + 0.5);
+  group.rotation.y = (flower.x * 1.7 + flower.z * 2.3) % Math.PI;
+  return group;
+}
+
+export function createFlowers(world) {
+  const group = new THREE.Group();
+  group.name = 'flowers';
+  for (const flower of world.flowers ?? []) {
+    const mesh = createFlowerMesh(flower);
+    mesh.traverse((node) => { if (node.isMesh) node.castShadow = true; });
+    group.add(mesh);
+  }
+  return group;
+}
+
 function createClouds() {
   const group = new THREE.Group();
   group.name = 'clouds';
@@ -169,6 +266,11 @@ export function createRender(canvas) {
   const clouds = createClouds();
   scene.add(clouds.group);
 
+  const birds = createBirds();
+  scene.add(birds.group);
+
+  let elapsed = 0;
+
   function resize() {
     const width = window.innerWidth;
     const height = window.innerHeight;
@@ -180,12 +282,14 @@ export function createRender(canvas) {
   window.addEventListener('resize', resize);
 
   function update(dt) {
+    elapsed += dt;
     clouds.update(dt);
+    birds.update(dt);
   }
 
   function render() {
     renderer.render(scene, camera);
   }
 
-  return { renderer, scene, camera, sun, update, render, resize };
+  return { renderer, scene, camera, sun, update, render, resize, elapsed: () => elapsed };
 }

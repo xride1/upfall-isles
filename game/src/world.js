@@ -104,6 +104,7 @@ export function createWorld(seed) {
     spawn: { x: CENTER_X + 0.5, y: 30, z: CENTER_Z + 8.5, yaw: 0, pitch: -0.06 },
     crystals: [],
     pads: [],
+    flowers: [],
     get(x, y, z) {
       if (x < 0 || x >= SIZE_X || y < 0 || y >= SIZE_Y || z < 0 || z >= SIZE_Z) return AIR;
       return voxels[indexOf(x, y, z)];
@@ -148,6 +149,7 @@ export function createWorld(seed) {
     world.seed = nextSeed;
     world.crystals = [];
     world.pads = [];
+    world.flowers = [];
 
     // ---- the low island: grass on top, dirt beneath, stone and deepstone below ----
     for (let x = 0; x < SIZE_X; x += 1) {
@@ -358,6 +360,23 @@ export function createWorld(seed) {
     for (const column of lowSurface.slice(2, 5)) padSpots.push({ ...column, y: groundTop[column.z * SIZE_X + column.x], sky: false });
     for (const column of skySurface.slice(2, 4)) padSpots.push({ ...column, y: skyBottom[column.z * SIZE_X + column.x], sky: true });
     for (const spot of padSpots) addPad(spot.x, spot.y, spot.z);
+
+    // ---- flowers: seeded blossoms on both islands' grass, the sky island's hanging face ----
+    const flowerColors = [0xff6b81, 0xffd166, 0xc07bff, 0xf4f7ff, 0x7bd3ff];
+    for (let attempt = 0; attempt < 160 && world.flowers.length < 64; attempt += 1) {
+      const sky = attempt % 2 === 1;
+      const x = 1 + Math.floor(random() * (SIZE_X - 2));
+      const z = 1 + Math.floor(random() * (SIZE_Z - 2));
+      const slot = z * SIZE_X + x;
+      if (treeColumns.has(slot)) continue;
+      const surface = sky ? skyBottom[slot] : groundTop[slot];
+      if (surface < 0) continue;
+      if (world.get(x, surface, z) !== BLOCK.GRASS) continue;
+      const y = sky ? surface - 1 : surface + 1;
+      if (world.get(x, y, z) !== AIR) continue;
+      const color = flowerColors[Math.floor(random() * flowerColors.length)];
+      world.flowers.push({ x, y, z, color, sky });
+    }
 
     // ---- spawn: a clear patch of low-island grass, looking across the isles ----
     let best = null;

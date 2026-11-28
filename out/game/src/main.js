@@ -4,7 +4,8 @@
 
 import { createWorld, BLOCK } from './world.js';
 import { createMesher } from './mesher.js';
-import { createRender } from './render.js';
+import { createRender, createFlowers } from './render.js';
+import { createVillagers } from './villagers.js';
 import { createPlayer } from './player.js';
 import { createHud } from './hud.js';
 import { createAudio } from './audio.js';
@@ -20,6 +21,8 @@ const audio = createAudio();
 const render = createRender(canvas);
 const world = createWorld(seed);
 const mesher = createMesher(render.scene, world);
+render.scene.add(createFlowers(world));
+const villagers = createVillagers({ scene: render.scene, world });
 
 const game = {
   running: false,
@@ -207,8 +210,9 @@ function stagePlay() {
   hud.hideTitle();
 
   // A fixed external vantage clear of both islands: the ground island (x 1..43, y 17..26,
-  // z 3..43) sits low in frame, the sky island (x 9..39, y 70..81, z 8..40) above it, and
-  // the sky crystals hang on the sky island's underside in plain sight.
+  // z 3..43) fills the lower half of frame, the sky island (x 9..39, y 70..81, z 8..40) sits
+  // above it, and the sky crystals hang on the sky island's underside in plain sight. The
+  // vantage is close enough to the low isle that the villagers read as people, not specks.
   const crystal = world.crystals
     .filter((entry) => entry.zone === 'low')
     .sort((a, b) => b.x - a.x)[0] ?? world.crystals[0];
@@ -226,8 +230,14 @@ function stagePlay() {
 
   render.camera.fov = 72;
   render.camera.updateProjectionMatrix();
-  render.camera.position.set(78, 48, 78);
-  render.camera.lookAt(22, 49, 23);
+  render.camera.position.set(64, 29, 64);
+  render.camera.lookAt(24, 42, 24);
+
+  // Two villagers wait on the near grass, front-right and front-left of the low island,
+  // clear of the bottom-centre hotbar and banner, facing the camera; the third keeps
+  // wandering behind them.
+  villagers.place(0, 40, 32, 0.62, 999);
+  villagers.place(1, 15, 39, 0.7, 999);
 
   game.score = 41;
   game.crystals = 2;
@@ -274,6 +284,7 @@ function frame(now) {
 
   render.update(dt);
   mesher.update(elapsed);
+  villagers.update(dt);
 
   if (game.running && !game.paused && !game.over) player.update(dt);
   else if (!cinematic) player.applyCamera();
